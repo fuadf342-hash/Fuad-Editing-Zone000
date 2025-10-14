@@ -116,7 +116,80 @@ type ChatboxSize = 'compact' | 'default' | 'expanded';
 type ActiveTab = 'chat' | 'dms' | 'search' | 'friends';
 type ChatMode = 'selection' | 'private' | 'public';
 
-// --- Helper Functions & Constants ---
+// --- Offline Bot Responses ---
+const getOfflineResponse = (message: string, language: Language): string => {
+  const lowerMessage = message.toLowerCase();
+  
+  const responses: Record<Language, {
+    greeting: string[];
+    services: string[];
+    contact: string[];
+    help: string[];
+    default: string[];
+  }> = {
+    'en': {
+      greeting: ["Hello! I'm currently offline but I'm still here to help with basic info about Fuad's services!", "Hi there! Even offline, I can share some details about Fuad's work!", "Hey! Network issues, but I can still tell you about Fuad's amazing services!"],
+      services: ["Fuad offers amazing services like Photo Manipulation, High-CTR Thumbnails, and VFX Edits! Check the Showcase section for examples.", "Fuad specializes in photo manipulation, thumbnail design, and VFX editing. Visit the Showcase to see his work!", "Services include graphic design, photo editing, and video effects. Browse the Showcase section!"],
+      contact: [`For orders and pricing, contact Fuad on WhatsApp: ${WHATSAPP_ORDER_LINK}`, "You can reach Fuad directly via WhatsApp for any orders or questions!", "WhatsApp is the best way to contact Fuad for business inquiries."],
+      help: ["I'm currently offline but you can explore the website, check the Showcase, or contact Fuad directly!", "Even offline, you can browse services, view the portfolio, and reach out via WhatsApp!", "While I'm having connectivity issues, feel free to explore the site and contact Fuad for any needs!"],
+      default: ["I'm currently offline, but I'd love to help once I'm back online! In the meantime, check out Fuad's amazing work in the Showcase!", "Offline mode active! For immediate assistance, contact Fuad on WhatsApp. I'll be back soon!", "Network issues on my end! Browse the Showcase or contact Fuad directly for the best service!"]
+    },
+    'hi': {
+      greeting: ["नमस्ते! मैं अभी ऑफलाइन हूं लेकिन फुआद की सेवाओं के बारे में बुनियादी जानकारी दे सकता हूं!", "हैलो! नेटवर्क की समस्या है, लेकिन फुआद के काम के बारे में बता सकता हूं!", "हाय! ऑफलाइन हूं, पर फुआद की अद्भुत सेवाओं के बारे में जानकारी दे सकता हूं!"],
+      services: ["फुआड फोटो मैनिपुलेशन, हाई-CTR थंबनेल्स, और VFX एडिटिंग जैसी शानदार सेवाएं प्रदान करता है!", "फुआद फोटो एडिटिंग, थंबनेल डिज़ाइन और VFX में विशेषज्ञ है। शोकेस देखें!", "सेवाओं में ग्राफिक डिज़ाइन, फोटो एडिटिंग और वीडियो इफेक्ट्स शामिल हैं!"],
+      contact: [`ऑर्डर और कीमत के लिए फुआद से व्हाट्सऐप पर संपर्क करें: ${WHATSAPP_ORDER_LINK}`, "किसी भी ऑर्डर या सवाल के लिए फुआद से व्हाट्सऐप पर संपर्क करें!", "व्यावसायिक पूछताछ के लिए व्हाट्सऐप सबसे अच्छा तरीका है।"],
+      help: ["मैं अभी ऑफलाइन हूं लेकिन आप वेबसाइट एक्सप्लोर कर सकते हैं या फुआद से संपर्क कर सकते हैं!", "ऑफलाइन होने पर भी आप सेवाएं देख सकते हैं और व्हाट्सऐप पर संपर्क कर सकते हैं!", "कनेक्टिविटी की समस्या है, लेकिन साइट एक्सप्लोर करें या फुआद से संपर्क करें!"],
+      default: ["मैं अभी ऑफलाइन हूं, लेकिन वापस ऑनलाइन आने पर मदद करूंगा! तब तक शोकेस देखें!", "ऑफलाइन मोड! तुरंत सहायता के लिए फुआद से व्हाट्सऐप पर संपर्क करें!", "नेटवर्क की समस्या! शोकेस देखें या फुआद से सीधे संपर्क करें!"]
+    },
+    'ur': {
+      greeting: ["السلام علیکم! میں آف لائن ہوں لیکن فواد کی خدمات کے بارے میں بنیادی معلومات دے سکتا ہوں!", "ہیلو! نیٹ ورک کا مسئلہ ہے، لیکن فواد کے کام کے بارے میں بتا سکتا ہوں!", "ہائے! آف لائن ہوں، لیکن فواد کی شاندار خدمات کے بارے میں جانکاری دے سکتا ہوں!"],
+      services: ["فواد فوٹو میں پولیشن، ہائی CTR تھمبنیلز، اور VFX ایڈٹنگ جیسی بہترین خدمات فراہم کرتا ہے!", "فواد فوٹو ایڈٹنگ، تھمبنیل ڈیزائن اور VFX میں ماہر ہے۔ شوکیس دیکھیں!", "خدمات میں گرافک ڈیزائن، فوٹو ایڈٹنگ اور ویڈیو ایفیکٹس شامل ہیں!"],
+      contact: [`آرڈر اور قیمت کے لیے فواد سے واٹس ایپ پر رابطہ کریں: ${WHATSAPP_ORDER_LINK}`, "کسی بھی آرڈر یا سوال کے لیے فواد سے واٹس ایپ پر رابطہ کریں!", "کاروباری استفسار کے لیے واٹس ایپ بہترین طریقہ ہے۔"],
+      help: ["میں آف لائن ہوں لیکن آپ ویب سائٹ دیکھ سکتے ہیں یا فواد سے رابطہ کر سکتے ہیں!", "آف لائن ہونے پر بھی آپ خدمات دیکھ سکتے ہیں اور واٹس ایپ پر رابطہ کر سکتے ہیں!", "کنیکٹیویٹی کا مسئلہ ہے، لیکن سائٹ دیکھیں یا فواد سے رابطہ کریں!"],
+      default: ["میں آف لائن ہوں، لیکن واپس آنے پر مدد کروں گا! اس وقت تک شوکیس دیکھیں!", "آف لائن موڈ! فوری مدد کے لیے فواد سے واٹس ایپ پر رابطہ کریں!", "نیٹ ورک کا مسئلہ! شوکیس دیکھیں یا فواد سے براہ راست رابطہ کریں!"]
+    },
+    'bn': {
+      greeting: ["নমস্কার! আমি অফলাইনে আছি কিন্তু ফুয়াদের সেবা সম্পর্কে মৌলিক তথ্য দিতে পারি!", "হ্যালো! নেটওয়ার্ক সমস্যা আছে, তবে ফুয়াদের কাজ সম্পর্কে বলতে পারি!", "হাই! অফলাইনে আছি, কিন্তু ফুয়াদের দুর্দান্ত সেবা সম্পর্কে তথ্য দিতে পারি!"],
+      services: ["ফুয়াদ ফটো ম্যানিপুলেশন, হাই-সিটিআর থাম্বনেইল এবং ভিএফএক্স এডিটিং এর মতো চমৎকার সেবা প্রদান করে!", "ফুয়াদ ফটো এডিটিং, থাম্বনেইল ডিজাইন এবং ভিএফএক্সে বিশেষজ্ঞ। শোকেস দেখুন!", "সেবাগুলোর মধ্যে গ্রাফিক ডিজাইন, ফটো এডিটিং এবং ভিডিও এফেক্ট রয়েছে!"],
+      contact: [`অর্ডার এবং দামের জন্য ফুয়াদের সাথে হোয়াটসঅ্যাপে যোগাযোগ করুন: ${WHATSAPP_ORDER_LINK}`, "যেকোনো অর্ডার বা প্রশ্নের জন্য ফুয়াদের সাথে হোয়াটসঅ্যাপে যোগাযোগ করুন!", "ব্যবসায়িক অনুসন্ধানের জন্য হোয়াটসঅ্যাপ সেরা উপায়।"],
+      help: ["আমি অফলাইনে আছি তবে আপনি ওয়েবসাইট দেখতে পারেন বা ফুয়াদের সাথে যোগাযোগ করতে পারেন!", "অফলাইন থাকলেও আপনি সেবা দেখতে পারেন এবং হোয়াটসঅ্যাপে যোগাযোগ করতে পারেন!", "সংযোগের সমস্যা আছে, তবে সাইট দেখুন বা ফুয়াদের সাথে যোগাযোগ করুন!"],
+      default: ["আমি অফলাইনে আছি, তবে ফিরে এলে সাহায্য করব! এখন শোকেস দেখুন!", "অফলাইন মোড! তাৎক্ষণিক সাহায্যের জন্য ফুয়াদের সাথে হোয়াটসঅ্যাপে যোগাযোগ করুন!", "নেটওয়ার্ক সমস্যা! শোকেস দেখুন বা ফুয়াদের সাথে সরাসরি যোগাযোগ করুন!"]
+    },
+    'auto': {
+      greeting: ["Hello! I'm currently offline but I'm still here to help with basic info about Fuad's services!", "Hi there! Even offline, I can share some details about Fuad's work!", "Hey! Network issues, but I can still tell you about Fuad's amazing services!"],
+      services: ["Fuad offers amazing services like Photo Manipulation, High-CTR Thumbnails, and VFX Edits! Check the Showcase section for examples.", "Fuad specializes in photo manipulation, thumbnail design, and VFX editing. Visit the Showcase to see his work!", "Services include graphic design, photo editing, and video effects. Browse the Showcase section!"],
+      contact: [`For orders and pricing, contact Fuad on WhatsApp: ${WHATSAPP_ORDER_LINK}`, "You can reach Fuad directly via WhatsApp for any orders or questions!", "WhatsApp is the best way to contact Fuad for business inquiries."],
+      help: ["I'm currently offline but you can explore the website, check the Showcase, or contact Fuad directly!", "Even offline, you can browse services, view the portfolio, and reach out via WhatsApp!", "While I'm having connectivity issues, feel free to explore the site and contact Fuad for any needs!"],
+      default: ["I'm currently offline, but I'd love to help once I'm back online! In the meantime, check out Fuad's amazing work in the Showcase!", "Offline mode active! For immediate assistance, contact Fuad on WhatsApp. I'll be back soon!", "Network issues on my end! Browse the Showcase or contact Fuad directly for the best service!"]
+    }
+  };
+
+  const langResponses = responses[language];
+  
+  if (lowerMessage.includes('hello') || lowerMessage.includes('hi') || lowerMessage.includes('hey') || 
+      lowerMessage.includes('assalam') || lowerMessage.includes('namaste') || lowerMessage.includes('নমস্কার')) {
+    return langResponses.greeting[Math.floor(Math.random() * langResponses.greeting.length)];
+  }
+  
+  if (lowerMessage.includes('service') || lowerMessage.includes('work') || lowerMessage.includes('offer') ||
+      lowerMessage.includes('skill') || lowerMessage.includes('do') || lowerMessage.includes('খদমত') ||
+      lowerMessage.includes('خدمات') || lowerMessage.includes('सेवा')) {
+    return langResponses.services[Math.floor(Math.random() * langResponses.services.length)];
+  }
+  
+  if (lowerMessage.includes('contact') || lowerMessage.includes('whatsapp') || lowerMessage.includes('order') ||
+      lowerMessage.includes('price') || lowerMessage.includes('buy') || lowerMessage.includes('যোগাযোগ') ||
+      lowerMessage.includes('رابطہ') || lowerMessage.includes('संपर्क')) {
+    return langResponses.contact[Math.floor(Math.random() * langResponses.contact.length)];
+  }
+  
+  if (lowerMessage.includes('help') || lowerMessage.includes('support') || lowerMessage.includes('assistance') ||
+      lowerMessage.includes('সাহায্য') || lowerMessage.includes('مدد') || lowerMessage.includes('सहायता')) {
+    return langResponses.help[Math.floor(Math.random() * langResponses.help.length)];
+  }
+  
+  return langResponses.default[Math.floor(Math.random() * langResponses.default.length)];
+};
 const generateId = () => Date.now().toString(36) + Math.random().toString(36).substr(2);
 const WHATSAPP_ORDER_LINK = "https://wa.me/8801772723595?text=Hello%20Fuad!%20I%20am%20interested%20in%20placing%20an%20order.";
 const PROFANITY_LIST = ['fuck', 'bitch', 'shit', 'asshole', 'cunt', 'motherfucker', 'sala', 'kutta', 'haramzada', 'chutiya'];
@@ -363,7 +436,7 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
   const unreadCount = useMemo(() => currentUserNotifications.filter(n => !n.isRead).length, [currentUserNotifications]);
 
 
-  const initializeAi = useCallback(async () => { setIsInitializing(true); try { const genAi = new GoogleGenAI({ apiKey: process.env.API_KEY }); await genAi.chats.create({ model: 'gemini-2.5-flash' }); setAi(genAi); setIsBotOffline(false); } catch (error) { console.error("AI Init failed:", error); setAi(null); setIsBotOffline(true); } finally { setIsInitializing(false); } }, []);
+  const initializeAi = useCallback(async () => { setIsInitializing(true); try { const apiKey = process.env.API_KEY || import.meta.env.VITE_GEMINI_API_KEY; if (!apiKey) { throw new Error('API key not configured'); } const genAi = new GoogleGenAI(apiKey); setAi(genAi); setIsBotOffline(false); } catch (error) { console.error("AI Init failed:", error); setAi(null); setIsBotOffline(true); } finally { setIsInitializing(false); } }, []);
   useEffect(() => { initializeAi(); }, [initializeAi]);
 
   // Automatic Sign-Up Modal Trigger
@@ -469,7 +542,7 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
             historySource = publicHistory;
         }
         
-        const chatSession = ai.chats.create({ model: 'gemini-2.5-flash', history: historySource.slice(-20).map(({ role, parts }) => ({ role, parts })), config: { systemInstruction } });
+        const chatSession = ai.chats.create({ model: 'gemini-2.0-flash-exp', history: historySource.slice(-20).map(({ role, parts }) => ({ role, parts })), systemInstruction });
         setChatSessions(prev => ({ ...prev, [sessionKey]: { session: chatSession, language } }));
 
         if (mode === 'private' && currentPrivateHistory.length === 0 && currentUser) {
@@ -560,12 +633,40 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
     // Public/Private Chat Sending
     setIsLoading(true);
     if (chatMode === 'private') {
+        if (isBotOffline) {
+            // Use offline responses when AI is not available
+            const userMessage: Message = { id: generateId(), role: 'user', parts: [{ text: currentInput }] };
+            setCurrentPrivateHistory(prev => [...prev, userMessage]);
+            
+            setTimeout(() => {
+                const offlineResponse = getOfflineResponse(currentInput, language);
+                const botMessage: Message = { id: generateId(), role: 'model', parts: [{ text: offlineResponse }] };
+                setCurrentPrivateHistory(prev => [...prev, botMessage]);
+                setIsLoading(false);
+            }, 1000);
+            return;
+        }
+        
         const currentSession = chatSessions['private']?.session;
         if (!currentSession) { notify("Private chat session not ready.", { type: 'error' }); setIsLoading(false); return; }
         const userMessage: Message = { id: generateId(), role: 'user', parts: [{ text: currentInput }] };
         setCurrentPrivateHistory(prev => [...prev, userMessage]);
         try { const response = await currentSession.sendMessage({ message: currentInput }); const botMessage: Message = { id: generateId(), role: 'model', parts: [{ text: response.text }] }; setCurrentPrivateHistory(prev => [...prev, botMessage]); } catch (error) { console.error("Error sending private message:", error); const errorMessage: Message = { id: generateId(), role: 'model', parts: [{ text: "Sorry, I'm having trouble connecting." }] }; setCurrentPrivateHistory(prev => [...prev, errorMessage]); }
     } else if (chatMode === 'public') {
+        if (isBotOffline) {
+            // Use offline responses for public chat too
+            const userMessage: PublicMessage = { id: generateId(), role: 'user', parts: [{ text: currentInput }], sender: { name: currentUser.name, pfp: currentUser.pfp, isOwner: currentUser.name === 'Fuad Ahmed' } };
+            setPublicHistory(prev => [...prev, userMessage]);
+            
+            setTimeout(() => {
+                const offlineResponse = getOfflineResponse(currentInput, language);
+                const botMessage: PublicMessage = { id: generateId(), role: 'model', parts: [{ text: offlineResponse }], sender: { name: 'Fuad Ahmed' } };
+                setPublicHistory(prev => [...prev, botMessage]);
+                setIsLoading(false);
+            }, 1000);
+            return;
+        }
+        
         const currentSession = chatSessions['public']?.session;
         if (!currentSession) { notify("Public chat session not ready.", { type: 'error' }); setIsLoading(false); return; }
         const userMessage: PublicMessage = { id: generateId(), role: 'user', parts: [{ text: currentInput }], sender: { name: currentUser.name, pfp: currentUser.pfp, isOwner: currentUser.name === 'Fuad Ahmed' } };
@@ -593,7 +694,7 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
   };
 
   const handlePanelLockClick = () => { if (isUnlocked) { lock(); notify("Exited Secret Mode.", { type: 'info' }); } else if (isPrankRevealed) { const prankMessage: Message = { id: generateId(), role: 'model', parts: [{ text: getPrankMessage(language) }] }; setCurrentPrivateHistory(prev => [...prev, prankMessage]); notify("You've been pranked!", { type: 'info' }); } else { unlock(); } };
-  const handleToggleRecording = useCallback(() => { if (isRecording) { recognitionRef.current?.stop(); return; } const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SpeechRecognition) { notify("Voice recognition is not supported.", { type: 'error' }); return; } const recognition = new SpeechRecognition(); recognitionRef.current = recognition; const languageMap: Record<Language, string> = { 'auto': 'en-US', 'en': 'en-US', 'hi': 'hi-IN', 'ur': 'ur-PK', 'bn': 'bn-BD' }; recognition.lang = languageMap[language]; recognition.continuous = true; recognition.interimResults = true; recognition.onstart = () => { setIsRecording(true); lastFinalTranscript.current = inputValue; }; recognition.onend = () => { setIsRecording(false); recognitionRef.current = null; }; recognition.onerror = (event) => { if (event.error !== 'no-speech') { notify(`Voice error: ${event.error}`, { type: 'error' }); } setIsRecording(false); }; recognition.onresult = (event) => { let interimTranscript = ''; for (let i = event.resultIndex; i < event.results.length; ++i) { const transcript = event.results[i][0].transcript; if (event.results[i].isFinal) { lastFinalTranscript.current += transcript; } else { interimTranscript += transcript; } } setInputValue(lastFinalTranscript.current + interimTranscript); }; recognition.start(); }, [isRecording, notify, language, inputValue]);
+  const handleToggleRecording = useCallback(() => { if (isRecording) { recognitionRef.current?.stop(); return; } const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SpeechRecognition) { notify("Voice recognition is not supported on this browser. Please use Chrome, Edge, or Safari.", { type: 'error' }); return; } const recognition = new SpeechRecognition(); recognitionRef.current = recognition; const languageMap: Record<Language, string> = { 'auto': 'en-US', 'en': 'en-US', 'hi': 'hi-IN', 'ur': 'ur-PK', 'bn': 'bn-BD' }; recognition.lang = languageMap[language]; recognition.continuous = true; recognition.interimResults = true; recognition.onstart = () => { setIsRecording(true); lastFinalTranscript.current = inputValue; notify("Voice recording started. Speak now...", { type: 'info', duration: 2000 }); }; recognition.onend = () => { setIsRecording(false); recognitionRef.current = null; }; recognition.onerror = (event) => { console.error('Speech recognition error:', event.error); if (event.error === 'not-allowed') { notify("Microphone access was denied. Please allow microphone access and try again.", { type: 'error' }); } else if (event.error === 'no-speech') { notify("No speech detected. Please try again.", { type: 'warning' }); } else { notify(`Voice error: ${event.error}`, { type: 'error' }); } setIsRecording(false); }; recognition.onresult = (event) => { let interimTranscript = ''; let finalTranscript = lastFinalTranscript.current; for (let i = event.resultIndex; i < event.results.length; ++i) { const transcript = event.results[i][0].transcript; if (event.results[i].isFinal) { finalTranscript += transcript; lastFinalTranscript.current = finalTranscript; } else { interimTranscript += transcript; } } setInputValue(finalTranscript + interimTranscript); }; recognition.start(); }, [isRecording, notify, language, inputValue]);
   const handleBotIconClick = () => { if (!currentUser && !isUnlocked) { requireLogin(); } else { setIsPanelOpen(!isPanelOpen); } };
   
   const handlePfpChange = (event: React.ChangeEvent<HTMLInputElement>) => {
