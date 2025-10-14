@@ -363,7 +363,28 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
   const unreadCount = useMemo(() => currentUserNotifications.filter(n => !n.isRead).length, [currentUserNotifications]);
 
 
-  const initializeAi = useCallback(async () => { setIsInitializing(true); try { const genAi = new GoogleGenAI({ apiKey: process.env.API_KEY }); await genAi.chats.create({ model: 'gemini-2.5-flash' }); setAi(genAi); setIsBotOffline(false); } catch (error) { console.error("AI Init failed:", error); setAi(null); setIsBotOffline(true); } finally { setIsInitializing(false); } }, []);
+  const initializeAi = useCallback(async () => {
+    setIsInitializing(true);
+    if (!process.env.API_KEY) {
+        console.error("API Key is missing. FuadBot will run in offline mode.");
+        setAi(null);
+        setIsBotOffline(true);
+        setIsInitializing(false);
+        return;
+    }
+    try {
+      const genAi = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      await genAi.chats.create({ model: 'gemini-2.5-flash' });
+      setAi(genAi);
+      setIsBotOffline(false);
+    } catch (error) {
+      console.error("AI Init failed:", error);
+      setAi(null);
+      setIsBotOffline(true);
+    } finally {
+      setIsInitializing(false);
+    }
+  }, []);
   useEffect(() => { initializeAi(); }, [initializeAi]);
 
   // Automatic Sign-Up Modal Trigger
@@ -504,7 +525,31 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
     e.preventDefault();
     if (recognitionRef.current) recognitionRef.current.stop();
     const currentInput = inputValue.trim();
-    if (!currentInput || isLoading || isBotOffline || isInitializing || !currentUser) return;
+    if (!currentInput || isLoading || isInitializing || !currentUser) return;
+    
+    if (isBotOffline) {
+        setInputValue('');
+        setIsLoading(true);
+
+        if (chatMode === 'public') {
+            const userMessage: PublicMessage = { id: generateId(), role: 'user', parts: [{ text: currentInput }], sender: { name: currentUser.name, pfp: currentUser.pfp, isOwner: currentUser.name === 'Fuad Ahmed' } };
+            setPublicHistory(prev => [...prev, userMessage]);
+            setTimeout(() => {
+                const botMessage: PublicMessage = { id: generateId(), role: 'model', parts: [{ text: "The public chat is currently offline. Please try again later." }], sender: { name: 'Fuad Ahmed' } };
+                setPublicHistory(prev => [...prev, botMessage]);
+                setIsLoading(false);
+            }, 1000);
+        } else { // private or wife mode, just use private history for offline
+            const userMessage: Message = { id: generateId(), role: 'user', parts: [{ text: currentInput }] };
+            setCurrentPrivateHistory(prev => [...prev, userMessage]);
+            setTimeout(() => {
+                const botMessage: Message = { id: generateId(), role: 'model', parts: [{ text: "I'm currently offline and can't connect to the AI. Please try again later." }] };
+                setCurrentPrivateHistory(prev => [...prev, botMessage]);
+                setIsLoading(false);
+            }, 1000);
+        }
+        return;
+    }
     
     // Profile Completion Check for non-guests
     if (!isGuest && profileCompletion < MIN_PROFILE_COMPLETION) {
@@ -1308,8 +1353,12 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
                                                     if (chatMode === 'public' && 'type' in msg && msg.type === 'system') {
                                                         return <motion.div key={msg.id} initial={{opacity:0, y:5}} animate={{opacity:1, y:0}} className="text-center text-xs text-slate-500 italic py-1">{msg.parts[0].text}</motion.div>
                                                     }
-                                                    // FIX: Ensured the sender object has a consistent shape to prevent type errors.
-                                                    const sender = 'sender' in msg ? msg.sender : (isUser && currentUser ? { name: currentUser.name, pfp: currentUser.pfp, isOwner: currentUser.name === 'Fuad Ahmed' } : { name: 'Fuad Ahmed', pfp: undefined, isOwner: true });
+                                                    // FIX: Explicitly cast `msg.sender` to resolve type inference issues where `sender` was becoming `unknown`.
+                                                    const sender = ('sender' in msg && msg.sender)
+                                                        ? (msg.sender as { name: string; pfp?: string; isOwner?: boolean; })
+                                                        : (isUser && currentUser
+                                                            ? { name: currentUser.name, pfp: currentUser.pfp, isOwner: currentUser.name === 'Fuad Ahmed' }
+                                                            : { name: 'Fuad Ahmed', pfp: undefined, isOwner: true });
                                                     const isOwner = sender.isOwner || sender.name === 'Fuad Ahmed';
                                                     return (
                                                         <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`flex items-start gap-2 max-w-[85%] ${isUser ? 'ml-auto flex-row-reverse' : 'mr-auto'}`}>
@@ -1340,7 +1389,7 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
                     </motion.div>
                 </AnimatePresence>
                 </div>
-                {((activeTab === 'chat' && chatMode !== 'selection' && !isInitializing && !isBotOffline) || (activeTab === 'dms' && activeDmPartner)) && (
+                {((activeTab === 'chat' && chatMode !== 'selection' && !isInitializing && !isBotOffline) || (activeTab === 'dms' && activeDmPartner) || isBotOffline) && (
                     <form onSubmit={handleSendMessage} className="flex-shrink-0 p-3 border-t border-[var(--header-border)]">
                         {timeoutSecondsLeft > 0 && <div className="text-center text-xs text-red-400 mb-2">You are timed out for {timeoutSecondsLeft} seconds.</div>}
                         <div className="relative flex items-center">
