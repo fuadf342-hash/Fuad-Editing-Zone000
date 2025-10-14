@@ -363,7 +363,36 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
   const unreadCount = useMemo(() => currentUserNotifications.filter(n => !n.isRead).length, [currentUserNotifications]);
 
 
-  const initializeAi = useCallback(async () => { setIsInitializing(true); try { const genAi = new GoogleGenAI({ apiKey: process.env.API_KEY }); await genAi.chats.create({ model: 'gemini-2.5-flash' }); setAi(genAi); setIsBotOffline(false); } catch (error) { console.error("AI Init failed:", error); setAi(null); setIsBotOffline(true); } finally { setIsInitializing(false); } }, []);
+  const initializeAi = useCallback(async () => { 
+    setIsInitializing(true); 
+    try { 
+      const apiKey = process.env.API_KEY || 'AIzaSyDZrfMcfYtOjMoUbDHa3gk-MycQUXlYkzs';
+      const genAi = new GoogleGenAI({ apiKey }); 
+      
+      // Test the connection with a simple chat creation
+      const testChat = await genAi.chats.create({ model: 'gemini-2.5-flash' });
+      
+      setAi(genAi); 
+      setIsBotOffline(false); 
+      console.log("FuadBot AI initialized successfully");
+    } catch (error) { 
+      console.error("AI Init failed:", error); 
+      
+      // If online API fails, still create the AI instance for offline fallback
+      try {
+        const fallbackAi = new GoogleGenAI({ apiKey: 'FuadBot' });
+        setAi(fallbackAi);
+        setIsBotOffline(true); // Mark as offline but AI instance exists
+        console.log("FuadBot running in offline mode");
+      } catch (fallbackError) {
+        console.error("Fallback initialization failed:", fallbackError);
+        setAi(null); 
+        setIsBotOffline(true);
+      }
+    } finally { 
+      setIsInitializing(false); 
+    } 
+  }, []);
   useEffect(() => { initializeAi(); }, [initializeAi]);
 
   // Automatic Sign-Up Modal Trigger
@@ -451,7 +480,7 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
   useEffect(() => { if (isUnlocked && wifeHistory.length === 0) { notify("Secret Mode Unlocked!", { type: 'success' }); const welcomeMessageText = wifeModeWelcomeMessages[Math.floor(Math.random() * wifeModeWelcomeMessages.length)]; setWifeHistory([{ id: generateId(), role: 'model', parts: [{ text: welcomeMessageText }] }]); } }, [isUnlocked, wifeHistory.length, notify, setWifeHistory]);
 
   const initializeChatSession = useCallback(async (mode: 'private' | 'public') => {
-    if (!ai || !isPanelOpen || isBotOffline) return;
+    if (!ai || !isPanelOpen) return;
     const sessionKey = mode;
     const currentSessionData = chatSessions[sessionKey];
     if (currentSessionData && currentSessionData.language === language) return;
@@ -469,15 +498,22 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
             historySource = publicHistory;
         }
         
-        const chatSession = ai.chats.create({ model: 'gemini-2.5-flash', history: historySource.slice(-20).map(({ role, parts }) => ({ role, parts })), config: { systemInstruction } });
-        setChatSessions(prev => ({ ...prev, [sessionKey]: { session: chatSession, language } }));
+        if (!isBotOffline) {
+            // Try to create online chat session
+            const chatSession = ai.chats.create({ model: 'gemini-2.5-flash', history: historySource.slice(-20).map(({ role, parts }) => ({ role, parts })), config: { systemInstruction } });
+            setChatSessions(prev => ({ ...prev, [sessionKey]: { session: chatSession, language } }));
+        }
 
         if (mode === 'private' && currentPrivateHistory.length === 0 && currentUser) {
-            if (!hasNotified.current) { notify(`Welcome, ${currentUser.name}! FuadBot is online.`, { type: 'info', duration: 5000 }); hasNotified.current = true; }
-            const initialMessage: Message = { id: generateId(), role: 'model', parts: [{ text: `Assalamu Alaikum, ${currentUser.name}! How can I elevate your visuals today?` }] };
+            if (!hasNotified.current) { 
+                const status = isBotOffline ? "FuadBot is in offline mode but ready to chat!" : `Welcome, ${currentUser.name}! FuadBot is online.`;
+                notify(status, { type: 'info', duration: 5000 }); 
+                hasNotified.current = true; 
+            }
+            const initialMessage: Message = { id: generateId(), role: 'model', parts: [{ text: `Assalamu Alaikum, ${currentUser.name}! ${isBotOffline ? "I'm in offline mode but" : "I"} can help elevate your visuals today!` }] };
             setCurrentPrivateHistory([initialMessage]);
         }
-    } catch (error) { console.error(`Failed to init session ${mode}:`, error); setAi(null); setIsBotOffline(true); notify("FuadBot is offline.", { type: 'error' }); } finally { setIsLoading(false); }
+    } catch (error) { console.error(`Failed to init session ${mode}:`, error); setAi(null); setIsBotOffline(true); notify("FuadBot connection failed, running in offline mode.", { type: 'warning' }); } finally { setIsLoading(false); }
   }, [ai, isPanelOpen, isBotOffline, language, currentUser, currentPrivateHistory, publicHistory, chatSessions]);
   
   useEffect(() => { if (chatMode === 'private') initializeChatSession('private'); if (chatMode === 'public') initializeChatSession('public'); }, [chatMode, initializeChatSession]);
@@ -504,7 +540,7 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
     e.preventDefault();
     if (recognitionRef.current) recognitionRef.current.stop();
     const currentInput = inputValue.trim();
-    if (!currentInput || isLoading || isBotOffline || isInitializing || !currentUser) return;
+    if (!currentInput || isLoading || isInitializing || !currentUser) return;
     
     // Profile Completion Check for non-guests
     if (!isGuest && profileCompletion < MIN_PROFILE_COMPLETION) {
@@ -559,18 +595,64 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
 
     // Public/Private Chat Sending
     setIsLoading(true);
+    
+    const getOfflineResponse = (input: string) => {
+      const responses = [
+        `Hi ${currentUser?.name}! I'm currently in offline mode, but I'm still here to help! I'm Fuad's AI assistant representing FuadEditingZone.`,
+        "Hey there! I'm running in offline mode right now, but I can still chat! I'm here to help with questions about Fuad's design services.",
+        `Hello! I'm FuadBot in offline mode. While I can't access live AI features, I'm still available to assist with basic info about Fuad's work!`,
+        "Hi! I'm currently offline but still functional! I can help with general questions about FuadEditingZone services.",
+        `Thanks for messaging, ${currentUser?.name}! I'm in offline mode but happy to chat about Fuad's amazing design work!`
+      ];
+      return responses[Math.floor(Math.random() * responses.length)];
+    };
+    
     if (chatMode === 'private') {
         const currentSession = chatSessions['private']?.session;
-        if (!currentSession) { notify("Private chat session not ready.", { type: 'error' }); setIsLoading(false); return; }
         const userMessage: Message = { id: generateId(), role: 'user', parts: [{ text: currentInput }] };
         setCurrentPrivateHistory(prev => [...prev, userMessage]);
-        try { const response = await currentSession.sendMessage({ message: currentInput }); const botMessage: Message = { id: generateId(), role: 'model', parts: [{ text: response.text }] }; setCurrentPrivateHistory(prev => [...prev, botMessage]); } catch (error) { console.error("Error sending private message:", error); const errorMessage: Message = { id: generateId(), role: 'model', parts: [{ text: "Sorry, I'm having trouble connecting." }] }; setCurrentPrivateHistory(prev => [...prev, errorMessage]); }
+        
+        if (!currentSession && isBotOffline) {
+          // Offline response
+          const offlineResponse = getOfflineResponse(currentInput);
+          const botMessage: Message = { id: generateId(), role: 'model', parts: [{ text: offlineResponse }] };
+          setCurrentPrivateHistory(prev => [...prev, botMessage]);
+        } else if (!currentSession) {
+          notify("Private chat session not ready.", { type: 'error' });
+        } else {
+          try { 
+            const response = await currentSession.sendMessage({ message: currentInput }); 
+            const botMessage: Message = { id: generateId(), role: 'model', parts: [{ text: response.text }] }; 
+            setCurrentPrivateHistory(prev => [...prev, botMessage]); 
+          } catch (error) { 
+            console.error("Error sending private message:", error); 
+            const errorMessage: Message = { id: generateId(), role: 'model', parts: [{ text: getOfflineResponse(currentInput) }] }; 
+            setCurrentPrivateHistory(prev => [...prev, errorMessage]); 
+          }
+        }
     } else if (chatMode === 'public') {
         const currentSession = chatSessions['public']?.session;
-        if (!currentSession) { notify("Public chat session not ready.", { type: 'error' }); setIsLoading(false); return; }
         const userMessage: PublicMessage = { id: generateId(), role: 'user', parts: [{ text: currentInput }], sender: { name: currentUser.name, pfp: currentUser.pfp, isOwner: currentUser.name === 'Fuad Ahmed' } };
         setPublicHistory(prev => [...prev, userMessage]);
-        try { const response = await currentSession.sendMessage({ message: currentInput }); const botMessage: PublicMessage = { id: generateId(), role: 'model', parts: [{ text: response.text }], sender: { name: 'Fuad Ahmed' } }; setPublicHistory(prev => [...prev, botMessage]); } catch (error) { console.error("Error sending public message:", error); const errorMessage: PublicMessage = { id: generateId(), role: 'model', parts: [{ text: "Sorry, the public chat is having trouble." }], sender: { name: 'Fuad Ahmed' } }; setPublicHistory(prev => [...prev, errorMessage]); }
+        
+        if (!currentSession && isBotOffline) {
+          // Offline response for public chat
+          const offlineResponse = `Hey ${currentUser.name}! I'm in offline mode but still here to represent FuadEditingZone. Check out the services in offline mode!`;
+          const botMessage: PublicMessage = { id: generateId(), role: 'model', parts: [{ text: offlineResponse }], sender: { name: 'Fuad Ahmed' } };
+          setPublicHistory(prev => [...prev, botMessage]);
+        } else if (!currentSession) {
+          notify("Public chat session not ready.", { type: 'error' });
+        } else {
+          try { 
+            const response = await currentSession.sendMessage({ message: currentInput }); 
+            const botMessage: PublicMessage = { id: generateId(), role: 'model', parts: [{ text: response.text }], sender: { name: 'Fuad Ahmed' } }; 
+            setPublicHistory(prev => [...prev, botMessage]); 
+          } catch (error) { 
+            console.error("Error sending public message:", error); 
+            const errorMessage: PublicMessage = { id: generateId(), role: 'model', parts: [{ text: `Hey ${currentUser.name}! I'm having connection issues but I'm still here! Try checking out Fuad's amazing work in the Showcase section.` }], sender: { name: 'Fuad Ahmed' } }; 
+            setPublicHistory(prev => [...prev, errorMessage]); 
+          }
+        }
     }
     setIsLoading(false);
     inputRef.current?.focus();
@@ -1309,7 +1391,7 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
                                                         return <motion.div key={msg.id} initial={{opacity:0, y:5}} animate={{opacity:1, y:0}} className="text-center text-xs text-slate-500 italic py-1">{msg.parts[0].text}</motion.div>
                                                     }
                                                     // FIX: Ensured the sender object has a consistent shape to prevent type errors.
-                                                    const sender = 'sender' in msg ? msg.sender : (isUser && currentUser ? { name: currentUser.name, pfp: currentUser.pfp, isOwner: currentUser.name === 'Fuad Ahmed' } : { name: 'Fuad Ahmed', pfp: undefined, isOwner: true });
+                                                    const sender = 'sender' in msg ? msg.sender as { name: string; pfp?: string; isOwner?: boolean } : (isUser && currentUser ? { name: currentUser.name, pfp: currentUser.pfp, isOwner: currentUser.name === 'Fuad Ahmed' } : { name: 'Fuad Ahmed', pfp: undefined, isOwner: true });
                                                     const isOwner = sender.isOwner || sender.name === 'Fuad Ahmed';
                                                     return (
                                                         <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`flex items-start gap-2 max-w-[85%] ${isUser ? 'ml-auto flex-row-reverse' : 'mr-auto'}`}>
@@ -1340,7 +1422,7 @@ const FuadBot: React.FC<FuadBotProps> = ({ isVisible }) => {
                     </motion.div>
                 </AnimatePresence>
                 </div>
-                {((activeTab === 'chat' && chatMode !== 'selection' && !isInitializing && !isBotOffline) || (activeTab === 'dms' && activeDmPartner)) && (
+                {((activeTab === 'chat' && chatMode !== 'selection' && !isInitializing) || (activeTab === 'dms' && activeDmPartner)) && (
                     <form onSubmit={handleSendMessage} className="flex-shrink-0 p-3 border-t border-[var(--header-border)]">
                         {timeoutSecondsLeft > 0 && <div className="text-center text-xs text-red-400 mb-2">You are timed out for {timeoutSecondsLeft} seconds.</div>}
                         <div className="relative flex items-center">
